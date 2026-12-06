@@ -1,9 +1,17 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { db } from '@/db';
 import { users, userProfilesTable } from '@/db/schema';
 import { eq, and, isNotNull, ne, or, isNull } from 'drizzle-orm';
 import { alignApi } from '@/server/services/align-api';
 import { featureConfig } from '@/lib/feature-config';
+
+function isValidAdminToken(token: string): boolean {
+  const expected = process.env.ADMIN_TOKEN;
+  if (!token || !expected) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(token), digest(expected));
+}
 
 interface SyncResult {
   userId: string;
@@ -32,7 +40,7 @@ async function syncAllKycStatuses(adminToken: string): Promise<SyncResult[]> {
   const results: SyncResult[] = [];
 
   // Validate admin token
-  if (adminToken !== process.env.ADMIN_TOKEN) {
+  if (!isValidAdminToken(adminToken)) {
     throw new Error('Invalid admin token');
   }
 
